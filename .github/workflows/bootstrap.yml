@@ -36,6 +36,8 @@ jobs:
 
           tar -tzf /tmp/src.tar.gz > /dev/null
           tar -xzf /tmp/src.tar.gz -C "$GITHUB_WORKSPACE"
+          # Workflow files need the dedicated workflows scope, so they are added separately.
+          rm -f .github/workflows/android.yml .github/workflows/server.yml
           echo "Imported $(git -C "$GITHUB_WORKSPACE" status --porcelain | wc -l) changed paths"
 
       - name: Commit the imported sources
@@ -44,6 +46,7 @@ jobs:
           git config user.name "Pulseboard Bootstrap"
           git config user.email "bootstrap@users.noreply.github.com"
           git add -A
+          git status --short | head -40
           if git diff --cached --quiet; then
             echo "Nothing to import"
             exit 0
