@@ -77,7 +77,9 @@ async function main(): Promise<void> {
   }
 
   await app.listen({ port: env.port, host: env.host });
-  app.log.info(`Pulseboard API listening on ${env.publicBaseUrl}`);
+  app.log.info(
+    `Pulseboard API listening on ${env.host}:${env.port} (public URL: ${env.publicBaseUrl})`,
+  );
 
   // Background sync every 15 minutes while the process is up. Serverless deployments should call
   // POST /v1/sync from a scheduler instead; both paths use the same engine.

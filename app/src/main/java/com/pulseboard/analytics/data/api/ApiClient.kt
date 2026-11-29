@@ -30,9 +30,11 @@ class ApiClient(
     }
 
     private val okHttp: OkHttpClient = OkHttpClient.Builder()
-        .connectTimeout(20, TimeUnit.SECONDS)
-        .readTimeout(45, TimeUnit.SECONDS)
-        .writeTimeout(45, TimeUnit.SECONDS)
+        // Fail fast when no server is listening: a 10 second connect timeout turns "nothing is
+        // running at this address" into a clear message instead of a long hang.
+        .connectTimeout(10, TimeUnit.SECONDS)
+        .readTimeout(30, TimeUnit.SECONDS)
+        .writeTimeout(30, TimeUnit.SECONDS)
         .retryOnConnectionFailure(true)
         .addInterceptor { chain ->
             val builder = chain.request().newBuilder()
