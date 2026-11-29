@@ -243,15 +243,39 @@ class Repository(
             docsUrl = parsed?.setupDocsUrl?.takeIf { it.isNotBlank() },
         )
     } catch (e: SocketTimeoutException) {
-        ApiResult.Err("The server took too long to respond. Try again in a moment.", "TIMEOUT")
+        ApiResult.Err(
+            message = "No Pulseboard server answered at ${client.currentBaseUrl()} (timed out after 10 seconds). " +
+                connectionHint(client.currentBaseUrl()),
+            code = "TIMEOUT",
+        )
     } catch (e: IOException) {
         ApiResult.Err(
             message = "Can't reach the Pulseboard server at ${client.currentBaseUrl()}. " +
-                "Check that the backend is running and that the server URL in Settings is correct.",
+                connectionHint(client.currentBaseUrl()),
             code = "NETWORK",
         )
     } catch (e: Exception) {
         ApiResult.Err(e.message ?: "Something went wrong.", "UNKNOWN")
+    }
+
+    /**
+     * Turns a transport failure into the next action the user can actually take. `10.0.2.2` is the
+     * emulator's alias for the host machine, and `localhost` on a phone means the phone itself —
+     * both are the most common reasons a self-hosted backend looks "down".
+     */
+    private fun connectionHint(url: String): String {
+        val host = runCatching { java.net.URI(url).host }.getOrNull().orEmpty()
+        return when {
+            host == "10.0.2.2" ->
+                "That address is your computer as seen from the Android emulator, so the backend must be " +
+                    "running on the computer that hosts the emulator (docker compose up -d, then keep port 8787 free)."
+            host.isBlank() || host == "localhost" || host == "127.0.0.1" ->
+                "On a phone or tablet this points at the device itself. Enter your computer's LAN address " +
+                    "(for example http://192.168.1.20:8787/) or a public HTTPS address."
+            else ->
+                "Check that the backend is running, reachable from this network, and that the address " +
+                    "(including the port) is correct. Tap \"Server\" below to change it."
+        }
     }
 
     private fun httpMessage(status: Int): String = when (status) {
