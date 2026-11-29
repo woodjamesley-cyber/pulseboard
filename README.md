@@ -26,7 +26,8 @@ a metric, the app says *Not available* and explains why, instead of filling the 
 │   ├── src/sync.ts               Sync engine: token refresh, snapshots, notifications
 │   ├── scripts/migrate.ts        Idempotent schema migration
 │   ├── scripts/local-db.ts       Throwaway Postgres for local development (no Docker needed)
-│   └── scripts/smoke.ts          56-check end-to-end test against a live API + database
+│   ├── scripts/smoke.ts          56-check end-to-end test against a live API + database
+│   └── start-local.sh            One command: secrets, database, schema and API
 ├── .github/workflows/android.yml Builds debug + release APKs on every push
 └── .github/workflows/server.yml  Typecheck, unit tests and the API smoke test
 ```
@@ -109,28 +110,28 @@ variables and the setup docs link — the app surfaces both. Nothing is simulate
 
 ### 1. Backend
 
-Requirements: Node 24+, Postgres 14+.
+Requirements: Node 22+ (Node 24 recommended), Postgres 14+.
+
+The fastest path — one command, no Docker, no root:
+
+```bash
+cd server
+chmod +x start-local.sh
+./start-local.sh
+```
+
+It creates `.env` with generated secrets, starts a private Postgres, applies the schema, starts the
+API and prints the addresses to enter in the app.
+
+With Docker instead:
 
 ```bash
 cd server
 cp .env.example .env          # fill in JWT_SECRET, TOKEN_ENCRYPTION_KEY and any platform keys
 npm ci
-```
-
-With Docker (recommended):
-
-```bash
 docker compose up -d db
 npm run migrate
 npm run dev                   # http://localhost:8787
-```
-
-Without Docker (no root needed — downloads a local Postgres binary):
-
-```bash
-node scripts/local-db.ts &                      # postgres on :55432
-DATABASE_URL=postgres://pulseboard:pulseboard@localhost:55432/pulseboard npm run migrate
-DATABASE_URL=postgres://pulseboard:pulseboard@localhost:55432/pulseboard npm run dev
 ```
 
 Health check: `curl http://localhost:8787/health` → `{"ok":true,...}`
@@ -149,9 +150,9 @@ echo "sdk.dir=$HOME/Android/Sdk" > local.properties   # or set ANDROID_HOME
 ```
 
 The debug APK's default server address is `http://10.0.2.2:8787/` (the host machine as seen from an
-emulator). On a physical device, open **Settings → Server** in the app and enter your API URL; the
-value is validated and used immediately without reinstalling. CI can bake a different default with
-the repository variable `PULSEBOARD_API_BASE_URL`.
+emulator). On a physical device, tap **Server** on the sign-in screen (or open **Settings → Server**)
+and enter your API URL; the value is validated and used immediately without reinstalling. CI can bake
+a different default with the repository variable `PULSEBOARD_API_BASE_URL`.
 
 Google sign-in for OAuth opens the system browser, so the backend must be reachable over HTTPS from
 the phone. For local testing, use a tunnel (Cloudflare Tunnel, ngrok) and set `PUBLIC_BASE_URL` to
@@ -162,7 +163,7 @@ that HTTPS origin, then register the matching redirect URI with each provider.
 `.github/workflows/android.yml` builds both APKs on every push to `main`:
 
 - Download from the run's **Artifacts**: `pulseboard-debug-apk`, `pulseboard-release-apk`.
-- Pushing a tag (`git tag v1.0.0 && git push origin v1.0.0`) attaches both APKs to a GitHub Release.
+- Pushing a tag (`git tag v1.0.1 && git push origin v1.0.1`) attaches both APKs to a GitHub Release.
 
 Install with `adb install -r pulseboard-release.apk`, or copy the APK to the device and allow
 "Install unknown apps" for your file manager. The release APK is signed with the debug key unless
@@ -171,6 +172,45 @@ with your own keystore before publishing to a store.
 
 App identity: name **Pulseboard**, package **`com.pulseboard.analytics`**, minSdk 26, targetSdk 35,
 portrait/landscape and tablet layouts.
+
+---
+
+## Troubleshooting: the app says it cannot reach the server
+
+The APK ships pointing at `http://10.0.2.2:8787/`. That address is **your computer as seen from the
+Android emulator** — it only resolves while a Pulseboard backend is actually running on the machine
+that hosts the emulator. Nothing is bundled inside the app, by design: analytics need a server to
+hold the platform tokens.
+
+1. **Start the backend** on your computer:
+
+   ```bash
+   cd server
+   chmod +x start-local.sh
+   ./start-local.sh
+   ```
+
+   It creates `.env` with fresh secrets, boots a private Postgres (no Docker or root needed), applies
+   the schema, starts the API and prints the addresses to use. Docker users can instead run
+   `docker compose up -d db && npm run migrate && npm run dev`.
+
+2. **Check it answers:** open <http://127.0.0.1:8787/health> in a browser — you should see
+   `{"ok":true,...}`. If that fails, the server is not running (or the port is taken).
+
+3. **Pick the right address for your device:**
+
+   | Where the app runs | Address to enter |
+   | --- | --- |
+   | Android emulator, backend on the same computer | `http://10.0.2.2:8787/` |
+   | Phone or tablet on the same Wi-Fi | `http://<your-LAN-IP>:8787/`, printed by the starter |
+   | Hosted backend | `https://your-domain.example/` |
+
+4. **Point the app at it:** on the sign-in screen tap **Server: …**, paste the address, tap
+   **Save server URL**, then retry. From 1.0.1 the error banner also shows the address it tried, so you
+   can compare it with what the starter printed.
+
+If the address is right but connections still time out, check the computer's firewall allows inbound
+TCP on 8787 and that both devices are on the same network.
 
 ---
 
