@@ -1,0 +1,34 @@
+{
+  "name": "pulseboard-api",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Pulseboard backend: OAuth-connected social analytics aggregation for the Pulseboard Android app",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "dev": "node --enable-source-maps --watch src/index.ts",
+    "start": "node --enable-source-maps src/index.ts",
+    "migrate": "node --enable-source-maps scripts/migrate.ts",
+    "test": "node --enable-source-maps --test test/*.test.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@fastify/cors": "^9.0.1",
+    "@fastify/rate-limit": "^9.1.0",
+    "bcryptjs": "^2.4.3",
+    "fastify": "^4.28.1",
+    "jsonwebtoken": "^9.0.2",
+    "pg": "^8.12.0",
+    "zod": "^3.23.8"
+  },
+  "devDependencies": {
+    "@types/bcryptjs": "^2.4.6",
+    "@types/jsonwebtoken": "^9.0.7",
+    "@types/node": "^22.5.0",
+    "@types/pg": "^8.11.6",
+    "embedded-postgres": "^19.0.0-beta.20",
+    "typescript": "^5.5.4"
+  }
+}

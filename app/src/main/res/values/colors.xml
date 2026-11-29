@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="pulse_background">#08090D</color>
+    <color name="pulse_background_light">#F5F6FA</color>
+    <color name="pulse_icon_background">#0E1118</color>
+</resources>

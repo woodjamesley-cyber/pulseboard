@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Pulseboard talks to a self-hosted backend. Production deployments should be served over
+  HTTPS (nginx / Caddy / Cloud Run). Cleartext is permitted so developers can point the app
+  at a local server (http://10.0.2.2:8787 from the emulator, http://<lan-ip>:8787 on device).
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>
