@@ -1,0 +1,105 @@
+name: API
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "server/**"
+      - ".github/workflows/server.yml"
+  pull_request:
+    paths:
+      - "server/**"
+  workflow_dispatch:
+
+jobs:
+  verify:
+    name: Typecheck and unit tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: server
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Unit tests
+        run: npm test
+
+  integration:
+    name: API smoke test against Postgres
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: server
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: pulseboard
+          POSTGRES_PASSWORD: pulseboard
+          POSTGRES_DB: pulseboard
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U pulseboard -d pulseboard"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      DATABASE_URL: postgres://pulseboard:pulseboard@localhost:5432/pulseboard
+      JWT_SECRET: ci-only-jwt-secret-not-for-production
+      TOKEN_ENCRYPTION_KEY: ci-only-token-encryption-key-32-chars
+      DEV_RETURN_RESET_CODE: "true"
+      PORT: "8787"
+      PUBLIC_BASE_URL: http://localhost:8787
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Migrate schema
+        run: npm run migrate
+
+      - name: Start API
+        run: |
+          nohup node src/index.ts > api.log 2>&1 &
+          for attempt in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8787/health > /dev/null; then
+              echo "API is healthy"
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "API did not become healthy"
+          cat api.log
+          exit 1
+
+      - name: Run end-to-end smoke test
+        run: node scripts/smoke.ts
+
+      - name: Show API log on failure
+        if: failure()
+        run: cat api.log
